@@ -359,6 +359,20 @@ def _extract_actions(response_text: str) -> list:
     except ImportError:
         pass
 
+    # ── Acoustic noise level change (Module 7 capstone Option A) ──────────
+    try:
+        from dsxcode.visibility import get_and_clear_noise_level
+        noise_level = get_and_clear_noise_level()
+        if noise_level is not None:
+            actions.append({
+                "type": "simulation_change",
+                "panel": "acoustic",
+                "noise_level": noise_level,
+            })
+            carb.log_info(f"[_extract_actions] Noise level → {noise_level}%")
+    except ImportError:
+        pass
+
     # ── Electrical (power failure) test ────────────────────────────────────
     try:
         from dsxcode.visibility import get_and_clear_electrical_action
@@ -645,6 +659,10 @@ class DSXAgentHandler(BaseHTTPRequestHandler):
                             load_prim = "/World/CFD_Layer/NV_DC_DS9_GB300_SinglePOD/CAE/IndeXVolume_Elements/Materials/DCDTMaterial/VolumeShader"
                             _fire_manager_event("setAttribute",
                                 _json.dumps({"prim_path": load_prim, "attr_name": "inputs:load_level", "value": action["heat_load"]}))
+                        if action.get("noise_level") is not None:
+                            noise_prim = "/World/Acoustic_Layer/Acoustic_Volume/Materials/AcousticMaterial/NoiseShader"
+                            _fire_manager_event("setAttribute",
+                                _json.dumps({"prim_path": noise_prim, "attr_name": "inputs:noise_level", "value": action["noise_level"]}))
                     elif action.get("type") == "rpp_whip_visibility" and action.get("rpp_visible"):
                         import json as _json
                         _fire_manager_event("rppWhipVisibility",

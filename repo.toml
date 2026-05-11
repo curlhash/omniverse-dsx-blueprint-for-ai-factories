@@ -122,7 +122,8 @@ publish_pip_cache = false
 apps = [
     "${root}/source/apps/dsx.kit",
     "${root}/source/apps/dsx_streaming.kit",
-    "${root}/source/apps/dsx_nvcf.kit"
+    "${root}/source/apps/dsx_nvcf.kit",
+    "${root}/source/apps/dsx_composer.kit"
 ]
 
 # Extension search folders - includes kit-cae build outputs so CAE extensions are found during precache

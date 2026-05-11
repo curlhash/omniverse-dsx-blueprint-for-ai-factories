@@ -3,7 +3,7 @@ import { Item, ItemMedia, ItemContent, ItemActions } from "../../ui/item"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "../../ui/tabs"
 import { Label } from "../../ui/label"
 import { Button } from "../../ui/button"
-import { ZapIcon, SquareActivityIcon, ThermometerIcon } from "lucide-react"
+import { ZapIcon, SquareActivityIcon, ThermometerIcon, Volume2Icon } from "lucide-react"
 import { SIMULATION_OPTIONS } from "@/data/options"
 import { useSimulation, SimulationPanel as SimulationPanelType } from "@/context/SimulationContext"
 import { useUI } from "@/context/UIContext"
@@ -29,6 +29,15 @@ const LOAD_LEVEL_ATTR = "inputs:load_level"
 const RPP_CAMERA_PATH = "/World/interactive_cameras/rpp_cameras"
 const DEFAULT_CAMERA_PATH = "/World/interactive_cameras/camera_int_datahall_01"
 
+// ─── Acoustic Constants (Module 7 capstone Option A) ────────────────────────
+// Mirrors the Thermal pattern: a layer root we toggle visibility on, plus a
+// shader prim path that carries the slider-driven `inputs:noise_level`.
+// The noise field comes from `<content_pack>/simulation/acoustic_layer.usda`
+// which is payload-referenced from `DSX_Main_BP.usda` at /World/Acoustic_Layer.
+const ACOUSTIC_LAYER_ROOT = "/World/Acoustic_Layer"
+const NOISE_LEVEL_PRIM = "/World/Acoustic_Layer/Acoustic_Volume/Materials/AcousticMaterial/NoiseShader"
+const NOISE_LEVEL_ATTR = "inputs:noise_level"
+
 const SimulationPanel = () => {
     // Get simulation state from context (allows AI Agent to control these values)
     const {
@@ -40,6 +49,10 @@ const SimulationPanel = () => {
         setThermalHeatLoad,
         thermalIsRunning,
         setThermalIsRunning,
+        acousticNoiseLevel,
+        setAcousticNoiseLevel,
+        acousticIsRunning,
+        setAcousticIsRunning,
     } = useSimulation()
 
     // UI context — controls whether the globe or USD stream is visible
@@ -69,6 +82,9 @@ const SimulationPanel = () => {
         } else if (activeSimulationTab === 'electrical') {
             dispatch({ type: "SET_ACTIVE_CONFIG_MODE", activeConfigMode: "gpu" });
             switchCamera(RPP_CAMERA_PATH);
+        } else if (activeSimulationTab === 'acoustic') {
+            dispatch({ type: "SET_ACTIVE_CONFIG_MODE", activeConfigMode: "gpu" });
+            switchCamera(CFD_CAMERA_PATH);
         } else {
             if (thermalIsRunning) {
                 setThermalIsRunning(false);
@@ -76,6 +92,12 @@ const SimulationPanel = () => {
                 switchVisibility(CFD_LAYER_ROOT, false);
             }
             switchCamera(DEFAULT_CAMERA_PATH);
+        }
+        // Hide the acoustic overlay whenever we leave the acoustic tab —
+        // mirrors the thermal cleanup above so leftover prims don't linger.
+        if (activeSimulationTab !== 'acoustic' && acousticIsRunning) {
+            setAcousticIsRunning(false);
+            switchVisibility(ACOUSTIC_LAYER_ROOT, false);
         }
     }, [activeSimulationTab, thermalZone, dispatch]);
 
@@ -86,8 +108,10 @@ const SimulationPanel = () => {
             thermal_is_running: thermalIsRunning,
             thermal_zone: thermalZone,
             thermal_variable: thermalVariable,
+            acoustic_is_running: acousticIsRunning,
+            noise_level: acousticNoiseLevel,
         });
-    }, [activeSimulationTab, thermalIsRunning, thermalZone, thermalVariable]);
+    }, [activeSimulationTab, thermalIsRunning, thermalZone, thermalVariable, acousticIsRunning, acousticNoiseLevel]);
 
     // Handler for simulation tab change
     const handleSimulationTabChange = (tab: SimulationPanelType) => {
@@ -115,6 +139,36 @@ const SimulationPanel = () => {
         }
     };
 
+    // Real-time slider handler for acoustic noise — same pattern as thermal:
+    // every tick fires a setAttribute over WebRTC.  Manager logs:
+    //   [attribute] Setting /World/Acoustic_Layer/.../inputs:noise_level = N
+    //
+    // The capstone (DSX_COURSE.md §7) only requires that log line.  We also
+    // drive `inputs:opacity` so there's a subtle visual cue — the cube
+    // gradually solidifies as noise rises, from ghostly (0.25) to mostly
+    // opaque (0.85).  We use `opacity` rather than OmniPBR's
+    // `emissive_intensity` because the latter gets baked into the MDL shader
+    // binary at material load time and ignores subsequent attribute updates;
+    // UsdPreviewSurface's `opacity` is a plain float that propagates per tick.
+    const noiseToOpacity = (value: number) => 0.25 + (value / 100) * 0.6;
+
+    const handleNoiseLevelChange = (value: number) => {
+        setAcousticNoiseLevel(value);
+        setPrimAttribute(NOISE_LEVEL_PRIM, NOISE_LEVEL_ATTR, value);
+        setPrimAttribute(NOISE_LEVEL_PRIM, "inputs:opacity", noiseToOpacity(value));
+        syncAgentState({ noise_level: value });
+    };
+
+    const handleAcousticStartStop = (running: boolean) => {
+        setAcousticIsRunning(running);
+        switchVisibility(ACOUSTIC_LAYER_ROOT, running);
+        if (running) {
+            switchCamera(CFD_CAMERA_PATH);
+            setPrimAttribute(NOISE_LEVEL_PRIM, NOISE_LEVEL_ATTR, acousticNoiseLevel);
+            setPrimAttribute(NOISE_LEVEL_PRIM, "inputs:opacity", noiseToOpacity(acousticNoiseLevel));
+        }
+    };
+
     return (
         <Item className="w-full bg-panel flex items-start min-h-[260px] h-auto pointer-events-auto">
             <div className='p-3 bg-panel-title rounded-lg'>
@@ -130,6 +184,7 @@ const SimulationPanel = () => {
                         <TabsList className='w-full'>
                             <TabsTrigger value='thermal'><ThermometerIcon className="text-[#76B900]" />Thermal</TabsTrigger>
                             <TabsTrigger value='electrical'><ZapIcon className="text-[#76B900]" />Electrical</TabsTrigger>
+                            <TabsTrigger value='acoustic'><Volume2Icon className="text-[#76B900]" />Acoustic</TabsTrigger>
                         </TabsList>
                     </div>
                     {/* Thermal Tab Content*/}
@@ -168,6 +223,38 @@ const SimulationPanel = () => {
                     {/* Electrical Tab Content — Power Failure Test */}
                     <TabsContent value='electrical'>
                         <PowerFailureTest />
+                    </TabsContent>
+                    {/* Acoustic Tab Content (Module 7 capstone Option A) — fake noise field */}
+                    <TabsContent value='acoustic'>
+                        {/* Noise Level Slider */}
+                        <div className="flex items-center gap-3 mt-4">
+                            <Label className="shrink-0 mb-0">Noise Level</Label>
+                            <input
+                                type="range"
+                                min={0}
+                                max={100}
+                                value={acousticNoiseLevel}
+                                onChange={(e) => handleNoiseLevelChange(Number(e.target.value))}
+                                className="flex-1 h-1.5 accent-primary cursor-pointer"
+                            />
+                            <span className="text-sm w-[40px] text-right tabular-nums">{acousticNoiseLevel}%</span>
+                        </div>
+                        {/* Start / Stop Button */}
+                        <div className="flex justify-center mt-4">
+                            {!acousticIsRunning ? (
+                                <Button size="sm" variant="outline" onClick={() => handleAcousticStartStop(true)}>
+                                    Begin Test
+                                </Button>
+                            ) : (
+                                <Button size="sm" variant="destructive" onClick={() => handleAcousticStartStop(false)}>
+                                    Stop Test
+                                </Button>
+                            )}
+                        </div>
+                        <div className="flex justify-between items-center mt-4 font-bold">
+                            <span>{SIMULATION_OPTIONS.acoustic.variables.Noise.start}</span>
+                            <span>{SIMULATION_OPTIONS.acoustic.variables.Noise.end}</span>
+                        </div>
                     </TabsContent>
                 </Tabs>
             </ItemContent>

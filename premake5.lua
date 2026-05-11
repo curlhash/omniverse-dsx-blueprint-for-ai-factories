@@ -143,3 +143,4 @@ end
 define_app("dsx.kit")
 define_app("dsx_streaming.kit")
 define_app("dsx_nvcf.kit")
+define_app("dsx_composer.kit")

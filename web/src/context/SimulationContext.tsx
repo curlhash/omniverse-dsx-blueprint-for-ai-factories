@@ -17,7 +17,7 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 // ---------------------------------------------------------
 
 /** Valid simulation panel/tab values */
-export type SimulationPanel = 'thermal' | 'electrical';
+export type SimulationPanel = 'thermal' | 'electrical' | 'acoustic';
 
 /** Valid thermal zone values */
 export type ThermalZone = 'Data Hall' | 'Exterior';
@@ -44,7 +44,7 @@ export type EdpSetting = '1.2' | '1.5';
 // Valid Values Arrays (for validation)
 // ---------------------------------------------------------
 
-export const VALID_SIMULATION_PANELS: SimulationPanel[] = ['thermal', 'electrical'];
+export const VALID_SIMULATION_PANELS: SimulationPanel[] = ['thermal', 'electrical', 'acoustic'];
 
 export const VALID_THERMAL_ZONES: ThermalZone[] = ['Data Hall', 'Exterior'];
 export const VALID_THERMAL_OPERATIONS: ThermalOperation[] = ['Normal', 'Emergency'];
@@ -92,6 +92,12 @@ type SimulationContextType = {
   setElectricalLoadPercent: (percent: number) => void;
   electricalEdpSetting: EdpSetting;
   setElectricalEdpSetting: (setting: EdpSetting) => void;
+
+  // Acoustic simulation state (Module 7 capstone Option A)
+  acousticNoiseLevel: number;
+  setAcousticNoiseLevel: (level: number) => void;
+  acousticIsRunning: boolean;
+  setAcousticIsRunning: (isRunning: boolean) => void;
 };
 
 // ---------------------------------------------------------
@@ -122,6 +128,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [electricalLoadPercent, setElectricalLoadPercent] = useState<number>(0);
   const [electricalEdpSetting, setElectricalEdpSetting] = useState<EdpSetting>('1.5');
 
+  // Acoustic simulation state with defaults
+  const [acousticNoiseLevel, setAcousticNoiseLevel] = useState<number>(0);
+  const [acousticIsRunning, setAcousticIsRunning] = useState<boolean>(false);
+
   const value = useMemo(() => ({
     activeSimulationTab,
     setActiveSimulationTab,
@@ -149,6 +159,10 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setElectricalLoadPercent,
     electricalEdpSetting,
     setElectricalEdpSetting,
+    acousticNoiseLevel,
+    setAcousticNoiseLevel,
+    acousticIsRunning,
+    setAcousticIsRunning,
   }), [
     activeSimulationTab,
     thermalZone,
@@ -163,6 +177,8 @@ export const SimulationProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     electricalFailedRpps,
     electricalLoadPercent,
     electricalEdpSetting,
+    acousticNoiseLevel,
+    acousticIsRunning,
   ]);
 
   return (

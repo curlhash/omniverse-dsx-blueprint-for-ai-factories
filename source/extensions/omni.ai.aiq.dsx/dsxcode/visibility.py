@@ -76,6 +76,9 @@ _thermal_variable: str = "Temperature"
 _site_country: str | None = None
 _site_region: str | None = None
 _power_source: str = "Grid"
+# Acoustic simulation (Module 7 capstone Option A)
+_acoustic_is_running: bool = False
+_noise_level: int = 0
 
 
 def sync_ui_state(state: dict) -> None:
@@ -84,6 +87,7 @@ def sync_ui_state(state: dict) -> None:
     global _electrical_failed_rpps, _electrical_load_percent, _electrical_edp_setting
     global _heat_load, _current_camera, _thermal_zone, _thermal_operation, _thermal_variable
     global _site_country, _site_region, _power_source
+    global _acoustic_is_running, _noise_level
     if "active_simulation" in state:
         _active_simulation = state["active_simulation"]
     if "current_gpu" in state:
@@ -114,6 +118,10 @@ def sync_ui_state(state: dict) -> None:
         _site_region = state["site_region"]
     if "power_source" in state:
         _power_source = str(state["power_source"])
+    if "acoustic_is_running" in state:
+        _acoustic_is_running = bool(state["acoustic_is_running"])
+    if "noise_level" in state:
+        _noise_level = int(state["noise_level"])
 
 
 def get_ui_state() -> dict:
@@ -136,6 +144,8 @@ def get_ui_state() -> dict:
         "site_country": _site_country or "not set",
         "site_region": _site_region or "not set",
         "power_source": _power_source,
+        "acoustic_is_running": _acoustic_is_running,
+        "noise_level_percent": f"{_noise_level}%",
     }
 
 
@@ -246,6 +256,35 @@ def set_heat_load(percent: int) -> str:
     percent = max(40, min(100, int(percent)))
     _pending_heat_load = percent
     return f"Heat load set to {percent}%"
+
+
+# ── Acoustic noise level (Module 7 capstone Option A) ────────────────────────
+# Mirrors the heat-load mechanism: the agent sets _pending_noise_level, the
+# frontend SSE poll picks it up via _extract_actions(), and AgentPanel pushes
+# the value into the same setPrimAttribute path the UI slider uses.
+
+_pending_noise_level: int | None = None
+
+
+def get_and_clear_noise_level() -> int | None:
+    """Return the pending noise level value and clear it."""
+    global _pending_noise_level
+    result = _pending_noise_level
+    _pending_noise_level = None
+    return result
+
+
+def set_noise_level(percent: int) -> str:
+    """Set the acoustic simulation noise level percentage (0–100).
+
+    Drives the `inputs:noise_level` attribute on the Acoustic_Layer's
+    NoiseShader through the same WebRTC setAttribute path the UI slider uses.
+    """
+    global _pending_noise_level, _noise_level
+    percent = max(0, min(100, int(percent)))
+    _pending_noise_level = percent
+    _noise_level = percent
+    return f"Noise level set to {percent}%"
 
 
 def show_cfd_results(visible: bool = True) -> str:

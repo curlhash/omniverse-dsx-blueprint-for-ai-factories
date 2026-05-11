@@ -118,6 +118,7 @@ interface AgentAction {
   variable?: string;   // Variable value (varies by panel)
   start_test?: boolean; // Start/stop thermal CFD test (same as "Begin Test" button)
   heat_load?: number;   // Thermal heat load percentage (40–100, same as slider)
+  noise_level?: number; // Acoustic noise level percentage (0–100, same as slider)
   electrical_test?: {   // Electrical power failure test parameters
     playing?: boolean;
     failed_rpps?: number;
@@ -193,6 +194,7 @@ const AgentPanel = () => {
     setElectricalEdpSetting,
     setElectricalOperation,
     setElectricalVariable,
+    setAcousticNoiseLevel,
   } = useSimulation();
 
   // Get authenticated user info for user_id
@@ -435,6 +437,15 @@ const AgentPanel = () => {
           const LOAD_LEVEL_PRIM = "/World/CFD_Layer/NV_DC_DS9_GB300_SinglePOD/CAE/IndeXVolume_Elements/Materials/DCDTMaterial/VolumeShader";
           await setPrimAttribute(LOAD_LEVEL_PRIM, "inputs:load_level", clamped);
           console.info(`[AgentPanel] Heat load set to ${clamped}%`);
+        }
+
+        // Handle acoustic noise level change (Module 7 capstone Option A)
+        if (action.noise_level !== undefined && (action.panel === 'acoustic' || (!action.panel && activeSimulationTab === 'acoustic'))) {
+          const clamped = Math.max(0, Math.min(100, Math.round(action.noise_level)));
+          setAcousticNoiseLevel(clamped);
+          const NOISE_LEVEL_PRIM = "/World/Acoustic_Layer/Acoustic_Volume/Materials/AcousticMaterial/NoiseShader";
+          await setPrimAttribute(NOISE_LEVEL_PRIM, "inputs:noise_level", clamped);
+          console.info(`[AgentPanel] Noise level set to ${clamped}%`);
         }
 
         // Handle electrical-specific settings

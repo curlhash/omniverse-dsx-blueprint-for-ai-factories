@@ -59,6 +59,13 @@ export const SIMULATION_OPTIONS: Record<string, SimulationSubCategory> = {
             "THDv": { start: "%", end: "%" },
             "Availability": { start: "%", end: "%" }
         }
+    },
+    "acoustic": {
+        zones: ["Data Hall"],
+        operations: ["Normal"],
+        variables: {
+            "Noise": { start: "0 dB", end: "100 dB" }
+        }
     }
 }
 

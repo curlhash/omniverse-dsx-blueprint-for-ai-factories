@@ -27,9 +27,21 @@ if not exist "_build" (
     if errorlevel 1 ( echo Submodule init failed! & exit /b 1 )
 
     REM 2. Build kit-cae schemas
+    REM Pass --vs2022 because deps\kit-cae\tools\repoman\schema.py forces --vs2019
+    REM by default, and VS 2019 is not installed on this machine.
+    REM Also wipe any stale _build/_install from a previously failed configure,
+    REM otherwise CMake will reuse a cached 'Visual Studio 16 2019' generator.
     echo Building kit-cae schemas...
-    call deps\kit-cae\repo.bat schema
+    if exist "deps\kit-cae\usdSchema\_build" rmdir /s /q "deps\kit-cae\usdSchema\_build"
+    if exist "deps\kit-cae\usdSchema\_install" rmdir /s /q "deps\kit-cae\usdSchema\_install"
+    call deps\kit-cae\repo.bat schema --vs2022
     if errorlevel 1 ( echo CAE schema build failed! & exit /b 1 )
+    REM repo.bat schema's underlying cmake step has historically returned 0 even
+    REM when configure fails, so explicitly verify the expected install output.
+    if not exist "deps\kit-cae\usdSchema\_install\windows-x86_64\release" (
+        echo CAE schema build produced no _install output - likely a CMake/VS toolchain error.
+        exit /b 1
+    )
 
     REM 3. Build kit-cae extensions
     echo Building kit-cae extensions...

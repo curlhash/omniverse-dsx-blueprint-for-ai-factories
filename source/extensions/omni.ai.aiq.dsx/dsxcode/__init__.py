@@ -9,7 +9,7 @@ from .camera_utils import navigate_to_waypoint, get_waypoint_names, get_camera_d
 from .visibility import (
     show_hot_aisle, show_containment, show_cfd_results, visualize_cfd,
     show_component, switch_rack_variant, toggle_gpu, get_current_gpu, get_ui_state,
-    set_heat_load,
+    set_heat_load, set_noise_level,
     start_electrical_test, stop_electrical_test, set_electrical_params,
     set_site, set_power_source,
     hide_non_failing_rpps, show_all_rpp_whips,

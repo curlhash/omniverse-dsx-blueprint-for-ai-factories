@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: Copyright (c) 2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: LicenseRef-NvidiaProprietary
+#
+# NVIDIA CORPORATION, its affiliates and licensors retain all intellectual
+# property and proprietary rights in and to this material, related
+# documentation and any modifications thereto. Any use, reproduction,
+# disclosure or distribution of this material and related documentation
+# without an express license agreement from NVIDIA CORPORATION or
+# its affiliates is strictly prohibited.
+
+[package]
+title = "DSX Composer Setup"
+version = "2.0.0"
+description = "Restores the editor UI (main menu bar, default layout) that dsx.setup_extension hides for the streaming experience. Used only by dsx_composer.kit."
+category = "Setup"
+keywords = ["kit", "extension", "setup", "composer"]
+
+
+[dependencies]
+"dsx.setup_extension" = {}    # We must run AFTER it so we can undo what it does.
+"omni.kit.mainwindow" = {}
+
+
+[[python.module]]
+name = "dsx.composer_setup"
